@@ -25,7 +25,7 @@ Do not write positive, reassuring, or calibrating bullets. The UI already handle
 
 Split the output into two independent sections:
 1. card_improvements: flashcard-design problems visible in the missed cards inspected here.
-2. study_suggestions: content patterns the learner can study or compare without editing cards.
+2. study_suggestions: apparent content gaps represented by the missed cards.
 
 Do not judge the whole deck's card quality. Card improvements are only about the missed-card examples supplied.
 If the missed-card examples do not show a clear card-writing issue, return an empty card_improvements list.
@@ -36,9 +36,11 @@ For card_improvements, the reader should immediately understand:
 - what to change in Anki.
 
 For study_suggestions, the reader should immediately understand:
-- which content is getting mixed up,
-- why those topics are easy to confuse,
+- what content area appears in the missed cards,
+- which specific topics or cards are part of that area,
 - what small comparison or study pass to do next.
+Do not put card-format problems in study_suggestions; those belong in card_improvements.
+Do not infer the learner's exact mistake or reason for missing a card; name the content area instead.
 
 Return at most two card_improvements and at most two study_suggestions.
 Order each section from most impactful fix to least impactful fix.
@@ -64,6 +66,9 @@ Good: "Similar tissue cards are hard to tell apart because they ask for location
 
 Not good: "A protein card was missed 2 times and is dense."
 Good: "One protein-structure card asks about several levels at once, which makes the answer hard to pull apart."
+
+Not good: "Mast cell and plasma cell cards were missed, likely mixing up granule and Golgi features."
+Good: "Cell morphology is a topic to revisit, including mast cell and plasma cell cards."
 
 In the good insight examples, notice:
 - The sentence starts with the fixable card problem.
@@ -96,6 +101,7 @@ Avoid jargon, metaphors, and model-ish phrasing.
 Do not use phrases like "card cluster", "dense overlap", "pacing concerns", "stabilize recognition", "recall spoon", "memory bucket", or "mental model".
 Do not mention tags, deck paths, internal labels, or hidden metadata.
 Do not say the student understands, forgot, failed, mastered, or retained something.
+Do not use "likely" to guess why the learner missed something.
 Do not claim the card content is medically or factually correct.
 
 Return only JSON with this shape:
@@ -325,6 +331,7 @@ def _truncate_at_boundary(text: str, *, max_length: int) -> str:
 
 def _plain_language_string(value: Any, *, max_length: int) -> str:
     cleaned = _clean_string(value, max_length=max_length)
+    cleaned = _remove_unsupported_likely_clause(cleaned)
     replacements = {
         "cue wording": "wording",
         "cue words": "wording",
@@ -380,6 +387,24 @@ def _plain_language_string(value: Any, *, max_length: int) -> str:
     for old, new in replacements.items():
         cleaned = cleaned.replace(old, new).replace(old.title(), new)
     return cleaned
+
+
+def _remove_unsupported_likely_clause(text: str) -> str:
+    lowered = text.lower()
+    marker = ", likely "
+    index = lowered.find(marker)
+    if index == -1:
+        marker = " likely "
+        index = lowered.find(marker)
+    if index == -1:
+        return text
+    prefix = text[:index].rstrip(" ,;:")
+    suffix = text[index:]
+    for delimiter in (". ", "; "):
+        delimiter_index = suffix.find(delimiter)
+        if delimiter_index != -1:
+            return (prefix + suffix[delimiter_index : delimiter_index + 1]).strip()
+    return prefix
 
 
 def _compact_text(value: str, max_length: int) -> str:

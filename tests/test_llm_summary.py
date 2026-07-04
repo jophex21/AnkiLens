@@ -217,6 +217,12 @@ class LlmSummaryTest(unittest.TestCase):
         self.assertIn("Do not judge the whole deck's card quality", system_prompt)
         self.assertIn("empty card_improvements list", system_prompt)
         self.assertIn("what kind of card is hard to answer", system_prompt)
+        self.assertIn("apparent content gaps represented by the missed cards", system_prompt)
+        self.assertIn("what content area appears in the missed cards", system_prompt)
+        self.assertIn("which specific topics or cards are part of that area", system_prompt)
+        self.assertIn("Do not put card-format problems in study_suggestions", system_prompt)
+        self.assertIn("Do not infer the learner's exact mistake", system_prompt)
+        self.assertIn("name the content area instead", system_prompt)
         self.assertIn("what to change in Anki", system_prompt)
         self.assertIn("Keep each insight under 18 words", system_prompt)
         self.assertIn("Keep each action under 20 words", system_prompt)
@@ -230,6 +236,7 @@ class LlmSummaryTest(unittest.TestCase):
         self.assertIn("Several missed cards ask for long lists of facts", system_prompt)
         self.assertIn("Similar tissue cards are hard to tell apart", system_prompt)
         self.assertIn("One protein-structure card asks about several levels at once", system_prompt)
+        self.assertIn("Cell morphology is a topic to revisit", system_prompt)
         self.assertIn("In the good insight examples, notice", system_prompt)
         self.assertIn("Counts are omitted unless they make the problem clearer", system_prompt)
         self.assertIn("The wording explains why the card is hard to answer", system_prompt)
@@ -246,6 +253,7 @@ class LlmSummaryTest(unittest.TestCase):
         self.assertIn("recall spoon", system_prompt)
         self.assertIn("Do not mention tags, deck paths, internal labels, or hidden metadata", system_prompt)
         self.assertIn("Do not say the student understands", system_prompt)
+        self.assertIn('Do not use "likely" to guess why the learner missed something', system_prompt)
         self.assertIn("Do not claim the card content is medically or factually correct", system_prompt)
         self.assertIn("Miss definition: only Again review buttons count as misses.", body["messages"][1]["content"])
         self.assertIn("Focus on content patterns in the missed-card evidence", body["messages"][1]["content"])
@@ -413,6 +421,41 @@ class LlmSummaryTest(unittest.TestCase):
         self.assertNotIn("Review separately", rendered)
         self.assertIn("many details", rendered)
         self.assertIn("clearer", rendered)
+
+    def test_parser_removes_likely_causal_guess(self) -> None:
+        payload = {
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "card_improvements": [],
+                                "study_suggestions": [
+                                    {
+                                        "insight": "Mast cell and plasma cell cards are both missed, likely mixing up granule and Golgi features.",
+                                        "action": "Put the two morphology cards side by side.",
+                                    }
+                                ],
+                            }
+                        )
+                    }
+                }
+            ]
+        }
+
+        result = build_llm_summary(
+            [_entry(1, 1, 0)],
+            AnkiLensConfig(llm_summary_enabled=True),
+            api_key_getter=lambda _name: "test-key",
+            env_file_getter=lambda _name: None,
+            opener=lambda *_args, **_kwargs: _FakeResponse(payload),
+        )
+
+        self.assertIsNotNone(result)
+        insight = result.study_suggestions[0].insight
+        self.assertEqual(insight, "Mast cell and plasma cell cards are both missed")
+        self.assertNotIn("likely", insight)
+        self.assertNotIn("mixing up", insight)
 
     def test_parser_truncates_long_recommendations_at_word_boundary(self) -> None:
         long_text = (

@@ -58,6 +58,18 @@ class AnkiEntryMessagesTest(unittest.TestCase):
         self.assertIn(("addAction", "AnkiLens", "Set API key"), menu_calls)
         self.assertIn(("addMenu", "AnkiLens"), menu_calls)
 
+    def test_asset_base_url_uses_installed_addon_package(self) -> None:
+        original_package = anki_entry.__package__
+        try:
+            anki_entry.__package__ = "anki lens user install"
+
+            self.assertEqual(
+                anki_entry._asset_base_url(),
+                "/_addons/anki%20lens%20user%20install/assets",
+            )
+        finally:
+            anki_entry.__package__ = original_package
+
     def test_adds_ankilens_top_toolbar_tab(self) -> None:
         links = []
         calls = []
@@ -119,6 +131,49 @@ class AnkiEntryMessagesTest(unittest.TestCase):
 
         self.assertEqual(handled, (True, None))
         self.assertEqual(calls, ["cid:10 or cid:11"])
+
+    def test_handles_copy_text_message(self) -> None:
+        original_copy_text = anki_entry._copy_text_from_debrief
+        calls = []
+        anki_entry._copy_text_from_debrief = lambda text: calls.append(text)
+        try:
+            handled = anki_entry._handle_js_message(
+                (False, None),
+                f"{anki_entry.COPY_TEXT_MESSAGE_PREFIX}Step%201%0AStep%202",
+                None,
+            )
+        finally:
+            anki_entry._copy_text_from_debrief = original_copy_text
+
+        self.assertEqual(handled, (True, None))
+        self.assertEqual(calls, ["Step 1\nStep 2"])
+
+    def test_handles_join_alpha_message(self) -> None:
+        original_open_alpha_form = anki_entry._open_alpha_form
+        calls = []
+        anki_entry._open_alpha_form = lambda: calls.append("alpha")
+        try:
+            handled = anki_entry._handle_js_message((False, None), anki_entry.JOIN_ALPHA_MESSAGE, None)
+        finally:
+            anki_entry._open_alpha_form = original_open_alpha_form
+
+        self.assertEqual(handled, (True, None))
+        self.assertEqual(calls, ["alpha"])
+
+    def test_open_alpha_form_uses_google_form(self) -> None:
+        original_aqt_utils = sys.modules.get("aqt.utils")
+        calls = []
+        sys.modules["aqt.utils"] = types.SimpleNamespace(openLink=lambda url: calls.append(url))
+        try:
+            anki_entry._open_alpha_form()
+        finally:
+            if original_aqt_utils is None:
+                sys.modules.pop("aqt.utils", None)
+            else:
+                sys.modules["aqt.utils"] = original_aqt_utils
+
+        self.assertEqual(calls, [anki_entry.ALPHA_FORM_URL])
+        self.assertEqual(anki_entry.ALPHA_FORM_URL, "https://forms.gle/ZDpPFTfQBCoAShb28")
 
     def test_ignores_other_web_messages(self) -> None:
         self.assertEqual(anki_entry._handle_js_message((False, None), "other", None), (False, None))

@@ -4,7 +4,7 @@ import importlib
 import sys
 import threading
 from datetime import datetime
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 try:
     from .analytics import AGAIN_EASE, HARD_EASE, filter_review_entries_by_lookback
@@ -25,6 +25,9 @@ except ImportError:
 DECK_SCOPE_MESSAGE_PREFIX = "ankilens:deck:"
 LOOKBACK_SCOPE_MESSAGE_PREFIX = "ankilens:lookback:"
 BROWSE_SEARCH_MESSAGE_PREFIX = "ankilens:browse:"
+COPY_TEXT_MESSAGE_PREFIX = "ankilens:copy:"
+JOIN_ALPHA_MESSAGE = "ankilens:join-alpha"
+ALPHA_FORM_URL = "https://forms.gle/ZDpPFTfQBCoAShb28"
 LOOKBACK_OPTIONS = (7, 30, 90)
 _selected_deck_name: str | None = None
 _selected_lookback_days: int | None = None
@@ -39,8 +42,16 @@ def register_toolbar() -> None:
     gui_hooks.webview_did_receive_js_message.append(_handle_js_message)
     addon_manager = getattr(mw, "addonManager", None)
     if addon_manager and hasattr(addon_manager, "setWebExports"):
-        addon_manager.setWebExports(__package__, r"assets/.*")
+        addon_manager.setWebExports(_addon_package_name(), r"assets/.*")
     _add_tools_menu()
+
+
+def _addon_package_name() -> str:
+    return __package__ or __name__.split(".", 1)[0]
+
+
+def _asset_base_url() -> str:
+    return f"/_addons/{quote(_addon_package_name())}/assets"
 
 
 def _add_top_toolbar_link(links, toolbar) -> None:
@@ -117,7 +128,19 @@ def _handle_js_message(handled, message: str, _context):
     if message.startswith(BROWSE_SEARCH_MESSAGE_PREFIX):
         _open_search_from_debrief(unquote(message.removeprefix(BROWSE_SEARCH_MESSAGE_PREFIX)))
         return (True, None)
+    if message.startswith(COPY_TEXT_MESSAGE_PREFIX):
+        _copy_text_from_debrief(unquote(message.removeprefix(COPY_TEXT_MESSAGE_PREFIX)))
+        return (True, None)
+    if message == JOIN_ALPHA_MESSAGE:
+        _open_alpha_form()
+        return (True, None)
     return handled
+
+
+def _open_alpha_form() -> None:
+    from aqt.utils import openLink
+
+    openLink(ALPHA_FORM_URL)
 
 
 def show_ankilens_page() -> None:
@@ -150,6 +173,7 @@ def show_ankilens_page() -> None:
             deck_label=_deck_display_label(selected_deck) if selected_deck else None,
             llm_enabled=config.llm_summary_enabled,
             api_key_configured=api_key_configured,
+            asset_base_url=_asset_base_url(),
         )
     )
     if api_key_configured:
@@ -390,6 +414,14 @@ def _browse_search_message(query: str, *, opened: bool) -> str:
             f"{query}\n\nOpen Browse and paste it into the search field."
         )
     return f"Copied search for Anki Browse:\n\n{query}\n\nOpen Browse and paste it into the search field."
+
+
+def _copy_text_from_debrief(text: str) -> None:
+    from aqt.qt import QApplication
+    from aqt.utils import tooltip
+
+    QApplication.clipboard().setText(text)
+    tooltip("Copied study steps.")
 
 
 def _exact_card_search_count(query: str) -> int:

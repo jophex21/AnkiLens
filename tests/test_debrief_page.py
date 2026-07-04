@@ -21,11 +21,15 @@ class DebriefPageTest(unittest.TestCase):
             deck_options=("Cardiology", "Renal::Tubules", "Zanki::Biochem::Metabolism"),
             selected_deck="Renal::Tubules",
             deck_label="Renal::Tubules",
+            asset_base_url="/_addons/anki_lens_test/assets",
         )
 
         self.assertIn("<main class=\"ankilens-page\">", html)
         self.assertIn("ankilens-brand", html)
         self.assertIn("ankilens-logo", html)
+        self.assertIn("/_addons/anki_lens_test/assets/ankilens-dino-logo.png", html)
+        self.assertIn("/_addons/anki_lens_test/assets/ankilens-magnifier.png", html)
+        self.assertNotIn("/_addons/ankilens/assets/ankilens-dino-logo.png", html)
         self.assertIn("<h1>AnkiLens</h1>", html)
         self.assertIn("ankilens-alpha-badge", html)
         self.assertIn(">Alpha</span>", html)
@@ -33,16 +37,23 @@ class DebriefPageTest(unittest.TestCase):
         self.assertNotIn("Renal::Tubules · Last 90 days", html)
         self.assertNotIn("read-only", html)
         self.assertNotIn("scheduling is unchanged", html)
-        self.assertIn("<select", html)
+        self.assertNotIn("<select", html)
+        self.assertNotIn("</select>", html)
+        self.assertIn('class="ankilens-deck-picker"', html)
+        self.assertIn('class="ankilens-deck-option selected" aria-current="true"', html)
+        self.assertNotIn('id="ankilens-lookback-select"', html)
         self.assertIn("ankilens:deck:", html)
         self.assertIn("ankilens:lookback:", html)
         self.assertNotIn("All decks", html)
         self.assertNotIn('value=""', html)
-        self.assertIn('<option value="Renal::Tubules" selected title="Renal::Tubules">Renal / Tubules</option>', html)
-        self.assertIn('<option value="7">7 days</option>', html)
-        self.assertIn('<option value="30">30 days</option>', html)
-        self.assertIn('<option value="90" selected>90 days</option>', html)
-        self.assertIn(">Zanki / Biochem / Metabolism</option>", html)
+        self.assertNotIn('title="Renal::Tubules"', html)
+        self.assertIn(">Renal / Tubules</button>", html)
+        self.assertIn('class="ankilens-menu-picker"', html)
+        self.assertIn('class="ankilens-menu-option selected" aria-current="true"', html)
+        self.assertIn(">7 days</button>", html)
+        self.assertIn(">30 days</button>", html)
+        self.assertIn(">90 days</button>", html)
+        self.assertIn(">Zanki / Biochem / Metabolism</button>", html)
         self.assertNotIn("Review pattern", html)
         self.assertNotIn("cards with misses", html)
         self.assertNotIn("again rate", html)
@@ -51,6 +62,7 @@ class DebriefPageTest(unittest.TestCase):
         self.assertIn("window.ankilensSetLlmSummary", html)
         self.assertIn("data-ankilens-browse-query", html)
         self.assertIn("ankilens:browse:", html)
+        self.assertIn("ankilens:copy:", html)
         self.assertNotIn("Check first", html)
         self.assertNotIn("No action needed yet", html)
 
@@ -77,9 +89,12 @@ class DebriefPageTest(unittest.TestCase):
             api_key_configured=False,
         )
 
-        self.assertIn("needs an OpenRouter API key", html)
-        self.assertIn("openrouter.ai/keys", html)
+        self.assertIn("Join the alpha", html)
+        self.assertIn("free OpenRouter API key", html)
+        self.assertIn("https://forms.gle/ZDpPFTfQBCoAShb28", html)
+        self.assertIn("ankilens:join-alpha", html)
         self.assertIn("Tools &gt; AnkiLens &gt; Set API key", html)
+        self.assertNotIn("openrouter.ai/keys", html)
         self.assertNotIn("llm_api_key", html)
         self.assertNotIn("data-ankilens-api-key-form", html)
         self.assertNotIn("Looking for patterns", html)
@@ -104,12 +119,12 @@ class DebriefPageTest(unittest.TestCase):
 
         html = llm_summary_html(
             summary,
-            DebriefEvidence(12, 3, 20, 5),
+            DebriefEvidence(12, 2, 20, 5),
             grounding="Based on Cardiology, last 30 days. Uses review logs and missed-card text only.",
         )
 
         self.assertNotIn("Review pattern", html)
-        self.assertIn("Based on 20 analyzed reviews:", html)
+        self.assertIn("Based on 20 reviews and 2 missed cards:", html)
         self.assertNotIn("missed cards checked", html)
         self.assertNotIn("patterns to inspect", html)
         self.assertIn("Card improvements", html)
@@ -124,8 +139,10 @@ class DebriefPageTest(unittest.TestCase):
         self.assertIn("Try: Split each valve mechanism", html)
         self.assertIn("ankilens-action", html)
         self.assertNotIn("Cards to inspect", html)
-        self.assertIn("Open 2 missed cards in Browse", html)
+        self.assertIn("Open cards to improve in Browse", html)
+        self.assertIn("Copy study steps", html)
         self.assertIn("data-ankilens-browse-query", html)
+        self.assertIn("data-ankilens-copy-text", html)
         self.assertIn("cid:20 or cid:10", html)
         self.assertNotIn("25%", html)
         self.assertNotIn("Based on analysis of the last 20 reviews:", html)
@@ -165,8 +182,23 @@ class DebriefPageTest(unittest.TestCase):
         self.assertIn("The missed cards checked look okay for now.", html)
         self.assertIn("Topics to revisit", html)
         self.assertIn("Smooth ER and rough ER", html)
+        self.assertIn("Copy study steps", html)
+        self.assertNotIn("Open cards to improve in Browse", html)
         self.assertNotIn("What you&#x27;re doing well", html)
         self.assertNotIn("4 of 5 reviewed cards had no misses", html)
+
+    def test_llm_summary_context_names_top_missed_cards_when_capped(self) -> None:
+        summary = LlmDebriefSummary(
+            positives=(),
+            improvements=(
+                LlmImprovement(insight="List cards ask for too many facts.", action="Split each list card into smaller prompts."),
+            ),
+            action_card_ids=tuple(range(1, 31)),
+        )
+
+        html = llm_summary_html(summary, DebriefEvidence(reviewed_cards=500, missed_cards=45, reviews=900, misses=80))
+
+        self.assertIn("Based on 900 reviews and the top 30 missed cards:", html)
 
     def test_llm_status_update_js_escapes_message(self) -> None:
         js = llm_summary_status_update_js("<missing key>")
