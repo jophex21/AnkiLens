@@ -3,6 +3,7 @@ __pycache__/
 .ruff_cache/
 .venv/
 .env
+addon/meta.json
 .DS_Store
 *.pyc
 dist/

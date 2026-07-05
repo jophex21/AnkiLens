@@ -16,6 +16,7 @@ LOOKBACK_SCOPE_MESSAGE_PREFIX = "ankilens:lookback:"
 BROWSE_SEARCH_MESSAGE_PREFIX = "ankilens:browse:"
 COPY_TEXT_MESSAGE_PREFIX = "ankilens:copy:"
 JOIN_ALPHA_MESSAGE = "ankilens:join-alpha"
+BACK_MESSAGE = "ankilens:back"
 ALPHA_FORM_URL = "https://forms.gle/ZDpPFTfQBCoAShb28"
 CARD_IMPROVEMENTS_PLACEHOLDER = "The missed cards checked look okay for now."
 DEFAULT_ASSET_BASE_URL = "/_addons/ankilens/assets"
@@ -66,6 +67,20 @@ def debrief_page_html(
     align-items: center;
     display: flex;
     gap: 8px;
+  }}
+  .ankilens-back-link {{
+    color: #5f6368;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    margin-bottom: 8px;
+  }}
+  .ankilens-back-link:hover {{
+    color: #202124;
+    text-decoration: underline;
   }}
   .ankilens-logo {{
     flex: 0 0 auto;
@@ -419,6 +434,12 @@ def debrief_page_html(
       background: #202124;
       color: #e8eaed;
     }}
+    .ankilens-back-link {{
+      color: #bdc1c6;
+    }}
+    .ankilens-back-link:hover {{
+      color: #e8eaed;
+    }}
     .ankilens-filter label,
     .ankilens-insight-context,
     .ankilens-action {{
@@ -533,6 +554,7 @@ def debrief_page_html(
   }});
 </script>
 <main class="ankilens-page">
+  <a href="#" class="ankilens-back-link" onclick="event.preventDefault(); pycmd('{BACK_MESSAGE}')">&larr; Back to Anki</a>
   <header class="ankilens-header">
     <div>
       <div class="ankilens-brand">

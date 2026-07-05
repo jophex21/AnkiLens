@@ -27,6 +27,7 @@ LOOKBACK_SCOPE_MESSAGE_PREFIX = "ankilens:lookback:"
 BROWSE_SEARCH_MESSAGE_PREFIX = "ankilens:browse:"
 COPY_TEXT_MESSAGE_PREFIX = "ankilens:copy:"
 JOIN_ALPHA_MESSAGE = "ankilens:join-alpha"
+BACK_MESSAGE = "ankilens:back"
 ALPHA_FORM_URL = "https://forms.gle/ZDpPFTfQBCoAShb28"
 LOOKBACK_OPTIONS = (7, 30, 90)
 _selected_deck_name: str | None = None
@@ -71,6 +72,9 @@ def _add_tools_menu() -> None:
     from aqt.qt import QAction, QMenu
 
     menu = QMenu("AnkiLens", mw)
+    open_action = QAction("Open AnkiLens", mw)
+    open_action.triggered.connect(show_ankilens_page)
+    menu.addAction(open_action)
     api_key_action = QAction("Set API key", mw)
     api_key_action.triggered.connect(open_api_key_dialog)
     menu.addAction(api_key_action)
@@ -134,6 +138,9 @@ def _handle_js_message(handled, message: str, _context):
     if message == JOIN_ALPHA_MESSAGE:
         _open_alpha_form()
         return (True, None)
+    if message == BACK_MESSAGE:
+        _go_back_to_main()
+        return (True, None)
     return handled
 
 
@@ -141,6 +148,12 @@ def _open_alpha_form() -> None:
     from aqt.utils import openLink
 
     openLink(ALPHA_FORM_URL)
+
+
+def _go_back_to_main() -> None:
+    from aqt import mw
+
+    mw.moveToState("deckBrowser")
 
 
 def show_ankilens_page() -> None:
